@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1218">
+<link rel="icon" href="data:,">
+<title>同网相机 · 实时画面</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1218;--ink:#f0f6fa;--muted:#a5b2bf;--mint:#65edd2;--line:#2a343f;--soft:#192029}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'Microsoft YaHei',system-ui,sans-serif}
+header,footer,.row,.brand,.badge,button{display:flex;align-items:center}
+header,footer{padding:0 clamp(16px,3vw,52px);gap:12px;justify-content:space-between}
+header{height:74px;border-bottom:1px solid var(--line)}
+.brand{font-size:20px;font-weight:650;gap:12px;letter-spacing:.05em}
+.brand svg{width:38px;height:38px}
+svg{width:20px;height:20px;stroke-width:1.8;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.badge{gap:9px;color:var(--muted);font-size:13px}
+.badge:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #ffffff09}
+.badge[data-live="true"]{color:var(--mint)}
+#gate{min-height:calc(100dvh - 74px);display:grid;place-items:center;padding:30px 18px 8vh}
+form{width:min(100%,384px);text-align:center}
+.focus{display:grid;place-items:center;width:68px;height:68px;border-radius:22px;margin:0 auto;color:var(--mint);background:#143431}
+.focus svg{width:34px;height:34px}
+h1{font-size:27px;letter-spacing:.03em;margin:22px auto 5px}
+p{color:var(--muted);margin:0}
+input{width:100%;border-radius:15px;height:78px;text-align:center;background:var(--soft);border:1px solid #394655;outline:0;color:white;font:bold 32px/1.1 ui-monospace,Consolas,monospace;letter-spacing:.45em;padding:0 0 0 .45em;margin:30px 0 15px}
+input::placeholder{color:#687784}
+input:focus{border-color:var(--mint);box-shadow:0 0 0 3px #65edd210}
+button{font:inherit;justify-content:center;gap:8px;border-radius:11px;padding:10px 16px;cursor:pointer;border:1px solid var(--line);background:var(--soft);color:var(--ink);transition:background .15s}
+button:hover{background:#293441}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+#join{width:100%;background:var(--mint);color:#09251e;height:54px;font-size:17px;font-weight:700;border-radius:14px;border:0}
+#join:hover{background:#8df5df}
+button:disabled{opacity:.62;cursor:wait}
+#error{min-height:44px;color:#ffab9d;padding:12px 0;font-size:14px}
+small{font-size:13px;color:#8c9aa9}
+#viewer{height:calc(100vh - 74px);height:calc(100dvh - 74px);display:flex;flex-direction:column}
+#stage{position:relative;flex:1;display:grid;place-items:center;min-height:0;overflow:hidden;margin:18px clamp(16px,3vw,52px) 0;border-radius:16px;background:#05070a}
+#stage:fullscreen{width:100vw;height:100vh;background:#000;margin:0;border-radius:0}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#waiting{text-align:center;color:var(--muted);padding:20px;z-index:1}
+#waiting button{margin:18px auto 0}
+footer{min-height:84px;flex-wrap:wrap;padding-block:12px}
+.row{gap:10px}
+#stats{font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre;color:var(--muted)}
+#leave{color:#ffbaac}
+@media(max-width:700px){header{height:62px}.brand{font-size:17px;gap:8px}.brand svg{width:32px;height:32px}
+#viewer{height:calc(100dvh - 62px)}#gate{min-height:calc(100dvh - 62px)}footer{justify-content:center;gap:8px}
+#stats{width:100%;text-align:center;font-size:12px}button{font-size:13px;padding:10px 12px}.row{gap:7px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 72 72" aria-hidden="true"><rect width="72" height="72" rx="18" fill="#122f31" stroke="none"/><path d="M16 30V23Q16 18 21 18H28M44 18H51Q56 18 56 23V30M56 42V49Q56 54 51 54H44M28 54H21Q16 54 16 49V42" stroke="#65edd2" stroke-width="4"/><circle cx="36" cy="36" r="11" stroke-width="4"/><circle cx="36" cy="36" r="4" stroke="none" fill="#65edd2"/></svg>同网相机</div>
+ <div class="badge" id="state" role="status">正在连接</div>
+</header>
+<main id="gate">
+ <form id="pair" autocomplete="off">
+  <div class="focus"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4M9 8q3-3 6 0M11 11q1-1 2 0"/></svg></div>
+  <h1>连接手机相机</h1>
+  <p><label for="pin">输入手机上显示的 6 位访问码</label></p>
+  <input id="pin" maxlength="6" inputmode="numeric" placeholder="······" type="text" spellcheck="false" required pattern="[0-9]{6}" aria-describedby="error">
+  <button id="join" type="submit">查看实时画面</button>
+  <p id="error" role="alert"></p>
+  <small>仅限可信局域网 · 每次开始共享都需要重新验证</small>
+ </form>
+</main>
+<section id="viewer" hidden>
+ <div id="stage">
+  <canvas id="video" hidden aria-label="手机实时画面"></canvas>
+  <div id="waiting"><span id="message">正在接收画面…</span><button id="retry" hidden>重新连接</button></div>
+ </div>
+ <footer>
+  <span id="stats"></span>
+  <div class="row">
+   <button id="turn" title="顺时针旋转 90°"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.5 7M20 4v7h-7"/></svg>旋转</button>
+   <button id="full" title="双击画面也可切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5"/></svg>全屏</button>
+   <button id="leave"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-4-4 4 4-4 4"/></svg>断开</button>
+  </div>
+ </footer>
+</section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('video'), ctx=canvas.getContext('2d',{alpha:false});
+let current=null, timer=0, run=0, offset=0, attempts=0, drawing=false, everLive=false;
+function state(label,live=false){$('state').textContent=label; $('state').dataset.live=String(live)}
+function reset(){
+  run++; clearTimeout(timer); if(current)current.abort(); current=null;
+  canvas.hidden=true; ctx.clearRect(0,0,canvas.width,canvas.height); $('stats').textContent='';
+}
+function showGate(error=''){
+  reset(); if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  $('gate').hidden=false; $('viewer').hidden=true; $('error').textContent=error;
+  $('pin').value=''; $('join').disabled=false; $('pin').focus(); state('等待输入访问码');
+}
+$('pin').oninput=()=>{$('pin').value=$('pin').value.replace(/\D/g,'').slice(0,6);$('error').textContent=''};
+$('pair').onsubmit=async e=>{
+  e.preventDefault(); if($('join').disabled)return;
+  reset(); const id=run; $('join').disabled=true; $('error').textContent='';state('正在验证');
+  current=new AbortController(); timer=setTimeout(()=>current.abort(),6000);
+  try{
+    const r=await fetch('/pair',{method:'POST',headers:{'X-TW-Pair':'1'},body:$('pin').value,signal:current.signal});
+    if(id!==run)return;
+    if(!r.ok){showGate(r.status===429?'尝试次数过多，请在 30 秒后重试':'访问码有误，请核对手机上显示的数字');return}
+    $('pin').value='';offset=0;attempts=0;everLive=false;connect(true);
+  }catch(err){if(id===run)showGate('手机未响应，请检查 Wi-Fi 和共享状态')}
+};
+function offline(text,retry){
+  reset(); $('gate').hidden=true; $('viewer').hidden=false; $('waiting').hidden=false; $('retry').hidden=retry;
+  $('message').textContent=text; state('未连接');
+  if(retry)timer=setTimeout(()=>connect(true),1800);
+}
+async function connect(paired){
+  reset(); const id=run; current=new AbortController();
+  const watch=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(id===run)current.abort()},7500)};
+  if(paired){$('gate').hidden=true;$('viewer').hidden=false;$('waiting').hidden=false;$('message').textContent='正在接收画面…';$('retry').hidden=true;state('正在连接')}
+  watch();
+  try{
+    const r=await fetch('/stream.mjpg',{signal:current.signal,cache:'no-store'});
+    if(id!==run)return;
+    if(r.status===401){showGate(everLive?'手机已重新开始共享，请再次输入访问码':paired?'连接未授权，请允许此网站使用 Cookie 后重试':'');return}
+    if(r.status===503){offline('观看连接已满，请关闭其他观看页面后重试',false);return}
+    if(!r.ok || !r.body)throw Error('stream');
+    let frames=0, since=performance.now();
+    await consume(r.body, (bytes,deg)=>{
+      if(id!==run)return;
+      watch();
+      if(drawing)return;
+      drawing=true;
+      createImageBitmap(new Blob([bytes],{type:'image/jpeg'})).then(image=>{
+        try{
+          if(id!==run)return;
+          const angle=(deg+offset)%360, w=angle%180?image.height:image.width, h=angle%180?image.width:image.height;
+          if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;frames=0;since=performance.now()}
+          ctx.setTransform(1,0,0,1,w/2,h/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(image,-image.width/2,-image.height/2);
+          if(canvas.hidden){$('gate').hidden=true;$('viewer').hidden=false;canvas.hidden=false;$('waiting').hidden=true;state('实时画面',true);everLive=true;attempts=0}
+          const now=performance.now();
+          if(!frames && !$('stats').textContent)$('stats').textContent=w+' × '+h;
+          frames++;
+          if(now-since>=1000){$('stats').textContent=w+' × '+h+'   '+Math.round(frames*1000/(now-since))+' fps';frames=0;since=now}
+        }finally{image.close()}
+      }).catch(()=>{if(id===run)offline('浏览器无法解码画面，请使用新版 Chrome 或 Edge',false)}).finally(()=>{drawing=false});
+    });
+    throw Error('ended');
+  }catch(err){
+    if(id!==run)return;
+    if(!paired&&!everLive){showGate('无法连接手机，请确认共享已开启');return}
+    const again=++attempts<=3;
+    offline(again?'连接已中断，正在重试…':'共享已停止或网络中断，请检查手机上的共享状态和地址',again);
+  }
+}
+// Read each part by Content-Length. A browser may split one JPEG across many TCP reads.
+async function consume(body,frame){
+  const reader=body.getReader(), decoder=new TextDecoder(), header=new Uint8Array(1024);
+  let used=0, jpeg=null, n=0, angle=0;
+  for(;;){
+    const {value,done}=await reader.read(); if(done)return;
+    let pos=0;
+    while(pos<value.length){
+      if(!jpeg){
+        if(used>=header.length)throw Error('header');
+        header[used++]=value[pos++];
+        if(used<4 || header[used-1]!==10 || header[used-2]!==13 || header[used-3]!==10 || header[used-4]!==13)continue;
+        const line=decoder.decode(header.subarray(0,used));
+        const length=Number((/Content-Length:\s*(\d+)/i.exec(line)||[])[1]);
+        if(!length || length>8*1024*1024)throw Error('length');
+        angle=Number((/X-Rotation:\s*(\d+)/i.exec(line)||[])[1])||0;
+        jpeg=new Uint8Array(length); n=0; used=0;
+      } else {
+        const count=Math.min(jpeg.length-n,value.length-pos);
+        jpeg.set(value.subarray(pos,pos+count),n);pos+=count;n+=count;
+        if(n===jpeg.length){frame(jpeg,angle);jpeg=null}
+      }
+    }
+  }
+}
+$('retry').onclick=()=>{attempts=0;connect(true)};
+$('turn').onclick=()=>{offset=(offset+90)%360};
+function fullscreen(){
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  else if($('stage').requestFullscreen)$('stage').requestFullscreen().catch(()=>{});
+}
+$('full').onclick=fullscreen;$('stage').ondblclick=fullscreen;
+$('leave').onclick=()=>{everLive=false;showGate();fetch('/leave',{method:'POST',headers:{'X-TW-Pair':'1'}}).catch(()=>{})};
+window.addEventListener('pagehide',reset);
+window.addEventListener('pageshow',e=>{if(e.persisted)connect(false)});
+connect(false);
+</script>
+</body>
+</html>
