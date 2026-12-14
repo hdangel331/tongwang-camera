@@ -1,0 +1,29 @@
+# Android Studio, Gradle and local build products
+.gradle/
+.idea/
+*.iml
+local.properties
+build/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+*.idsig
+__pycache__/
+*.pyc
+.env
+.env.*
+*.zip
+
+# Private signing materials must stay outside the repository.
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.key
+keystore.properties
+signing.properties
+STORE_PASS*
+ks-pass*
