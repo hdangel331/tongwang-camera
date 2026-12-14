@@ -1,0 +1,45 @@
+name: Publish signed APK
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify the pre-signed Android package
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GH_REPO/contents/distribution/TongwangCam-1.1.apk.b64?ref=$GITHUB_SHA" \
+            | base64 --decode > TongwangCam-1.1.apk
+          echo 'adfb10aebf565e7570e6498b423ee9a04ecb0c477ec6665abd79b2aa41b74371  TongwangCam-1.1.apk' | sha256sum --check
+          unzip -tq TongwangCam-1.1.apk
+      - name: Publish version 1.1.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          下载下方的 **TongwangCam-1.1.apk**，支持 Android 7.0 及以上版本。安装过 1.0 的用户可直接覆盖安装。
+
+          - 在手机上轻触「随机码 ▾」，选择「固定码」，输入 6 位数字并保存。
+          - 随机模式每次共享自动换码。固定模式在切换后台和重启后保留密码。
+          - 离开前台时停止共享。再次共享后，请在电脑浏览器重新输入访问码。
+          - 手机与电脑需在同一可信局域网内。视频通过 HTTP 明文传输，仅含画面。
+
+          APK SHA-256
+
+          `adfb10aebf565e7570e6498b423ee9a04ecb0c477ec6665abd79b2aa41b74371`
+          NOTES
+          gh release create v1.1.0 TongwangCam-1.1.apk --target "$GITHUB_SHA" \
+            --title '同网相机 1.1.0 · 随机码与固定码' --notes-file notes.md
